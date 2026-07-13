@@ -54,8 +54,9 @@ class FileService:
 
     async def delete_file(self, file_id: str) -> None:
         file_item = await self.get_file(file_id)
-        self.storage.delete(file_item.stored_name)
+        stored_name = file_item.stored_name
         await self.repo.delete(file_item)
+        self.storage.delete(stored_name)
 
     def get_download_path(self, file_item: StoredFile) -> Path:
         path = self.storage.resolve(file_item.stored_name)
