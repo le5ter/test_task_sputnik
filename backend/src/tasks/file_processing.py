@@ -1,4 +1,5 @@
 from pathlib import Path
+from celery import chain
 
 from src.core.config import STORAGE_DIR
 from src.db.session import async_session_maker
@@ -34,8 +35,6 @@ async def _scan_file_for_threats(file_id: str) -> None:
         file_item.requires_attention = bool(reasons)
         await session.commit()
 
-    extract_file_metadata.delay(file_id)
-
 
 async def _extract_file_metadata(file_id: str) -> None:
     async with async_session_maker() as session:
@@ -49,7 +48,6 @@ async def _extract_file_metadata(file_id: str) -> None:
             file_item.scan_status = file_item.scan_status or "failed"
             file_item.scan_details = "stored file not found during metadata extraction"
             await session.commit()
-            send_file_alert.delay(file_id)
             return
 
         metadata = {
@@ -69,8 +67,6 @@ async def _extract_file_metadata(file_id: str) -> None:
         file_item.metadata_json = metadata
         file_item.processing_status = "processed"
         await session.commit()
-
-    send_file_alert.delay(file_id)
 
 
 async def _send_file_alert(file_id: str) -> None:
@@ -115,3 +111,11 @@ def extract_file_metadata(file_id: str) -> None:
 @celery_app.task
 def send_file_alert(file_id: str) -> None:
     run_in_worker_loop(_send_file_alert(file_id))
+
+
+def enqueue_file_processing(file_id: str) -> None:
+    chain(
+        scan_file_for_threats.si(file_id),
+        extract_file_metadata.si(file_id),
+        send_file_alert.si(file_id),
+    ).apply_async()

@@ -7,7 +7,7 @@ from src.api.deps import get_file_service
 from src.core.exceptions import DomainError, NotFoundError, ValidationError
 from src.schemas.file import FileItem, FileUpdate
 from src.services.file_service import FileService
-from src.tasks.file_processing import scan_file_for_threats
+from src.tasks.file_processing import enqueue_file_processing
 
 router = APIRouter(prefix="/files", tags=["files"])
 
@@ -46,7 +46,7 @@ async def create_file(
     except DomainError as exc:
         raise _handle_domain_error(exc) from exc
 
-    scan_file_for_threats.delay(file_item.id)
+    enqueue_file_processing(file_item.id)
     return file_item
 
 
