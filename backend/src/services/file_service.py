@@ -15,8 +15,8 @@ class FileService:
         self.repo = repo
         self.storage = storage
 
-    async def list_files(self) -> list[StoredFile]:
-        return await self.repo.list_all()
+    async def list_files(self, limit: int, offset: int) -> tuple[list[StoredFile], int]:
+        return await self.repo.list_paginated(limit=limit, offset=offset)
 
     async def get_file(self, file_id: str) -> StoredFile:
         file_item = await self.repo.get_by_id(file_id)

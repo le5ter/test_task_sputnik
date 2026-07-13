@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.models.file import StoredFile
 
@@ -7,11 +7,19 @@ class FileRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def list_all(self) -> list[StoredFile]:
-        result = await self.session.execute(
-            select(StoredFile).order_by(StoredFile.created_at.desc())
+    async def list_paginated(self, limit: int, offset: int) -> tuple[list[StoredFile], int]:
+        total_result = await self.session.execute(
+            select(func.count()).select_from(StoredFile)
         )
-        return list(result.scalars().all())
+        total = total_result.scalar_one()
+        result = await self.session.execute(
+            select(StoredFile)
+            .order_by(StoredFile.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+
+        return list(result.scalars().all()), total
 
     async def get_by_id(self, file_id: str) -> StoredFile | None:
         return await self.session.get(StoredFile, file_id)
